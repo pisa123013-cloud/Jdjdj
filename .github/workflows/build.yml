@@ -57,6 +57,13 @@ jobs:
           svg{width:24px;height:24px;fill:currentColor}
           .play svg{width:28px;height:28px}
           .list{flex:1;overflow-y:auto;border-top:1px solid var(--line);margin:0 -24px;padding:0 24px}
+          .handle{display:flex;justify-content:center;align-items:center;height:36px;margin:0 -24px;touch-action:none;color:var(--mute);cursor:pointer}
+          .handle svg{width:24px;height:24px;transition:transform .25s}
+          body.exp .handle svg{transform:rotate(180deg)}
+          body.exp .disc,body.exp .seek,body.exp .times,body.exp .bar{display:none}
+          body.exp .now{padding-top:6px}
+          body.exp .ctl{padding:6px 0 8px}
+          body.exp .title{font-size:18px}
           .item{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);color:var(--mute)}
           .item.cur{color:var(--fg);font-weight:600}
           .item span:first-child{width:20px;font-size:12px;font-variant-numeric:tabular-nums}
@@ -66,7 +73,7 @@ jobs:
           </head>
           <body>
           <header><span>Плеер</span><button class="add" id="add">Файлы</button></header>
-          <div class="bar"><button class="add" id="folder">Папка с mp3</button><button class="add" id="cov">Обложки: вкл</button></div>
+          <div class="bar"><button class="add" id="folder">Папка с mp3</button><button class="add" id="cov">Обложки: вкл</button><button class="add" id="web" style="display:none">Поиск в сети: вкл</button></div>
           <input type="file" id="file" accept="audio/*" multiple hidden>
           <input type="file" id="dir" webkitdirectory multiple hidden>
           <section class="now" id="now">
@@ -83,6 +90,7 @@ jobs:
               <button id="rep" aria-label="Повтор"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
             </div>
           </section>
+          <div class="handle" id="handle" aria-label="Развернуть список"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.4 15.4L12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg></div>
           <div class="list" id="list"><div class="empty">Нажмите «Добавить музыку»<br>и выберите треки на устройстве</div></div>
           <audio id="a" preload="metadata"></audio>
           <script>
@@ -129,8 +137,8 @@ jobs:
             load((idx-1+tracks.length)%tracks.length,true);
           }
           $('add').onclick=function(){$('file').click()};
-          var coversOn=true,seen={};
-          try{if(localStorage.getItem('covers')==='0')coversOn=false}catch(e){}
+          var coversOn=true,webOn=true,seen={};
+          try{if(localStorage.getItem('covers')==='0')coversOn=false;if(localStorage.getItem('web')==='0')webOn=false}catch(e){}
           function covLabel(){$('cov').textContent='Обложки: '+(coversOn?'вкл':'выкл')}
           covLabel();
           $('cov').onclick=function(){
@@ -140,12 +148,47 @@ jobs:
           function showCover(){
             var t=tracks[idx],d=$('disc');
             d.style.backgroundImage='';d.classList.remove('cov');
-            if(coversOn&&t&&t.cover){
+            if(!coversOn||!t)return;
+            var srcs=[];
+            if(t.cover)srcs.push(t.cover);
+            if(window.Android&&webOn)srcs.push('https://app.local/web?t='+encodeURIComponent(t.name)+'&a='+encodeURIComponent(t.artist||''));
+            (function next(i){
+              if(i>=srcs.length)return;
               var im=new Image();
-              im.onload=function(){if(tracks[idx]===t&&coversOn){d.style.backgroundImage='url("'+t.cover+'")';d.classList.add('cov')}};
-              im.src=t.cover;
-            }
+              im.onload=function(){if(tracks[idx]===t&&coversOn){d.style.backgroundImage='url("'+srcs[i]+'")';d.classList.add('cov')}};
+              im.onerror=function(){next(i+1)};
+              im.src=srcs[i];
+            })(0);
           }
+          function webLabel(){$('web').textContent='Поиск в сети: '+(webOn?'вкл':'выкл')}
+          webLabel();
+          $('web').onclick=function(){
+            webOn=!webOn;webLabel();
+            try{localStorage.setItem('web',webOn?'1':'0')}catch(e){}
+            showCover();
+          };
+          var hy=null,swiped=false;
+          function isExp(){return document.body.classList.contains('exp')}
+          function setExp(v){
+            document.body.classList.toggle('exp',v);
+            $('handle').setAttribute('aria-label',v?'Свернуть список':'Развернуть список');
+          }
+          var hd=$('handle');
+          hd.addEventListener('touchstart',function(e){hy=e.touches[0].clientY;swiped=false},{passive:true});
+          hd.addEventListener('touchmove',function(e){
+            if(hy===null)return;
+            var dy=e.touches[0].clientY-hy;
+            if(dy<-25){setExp(true);swiped=true;hy=null}
+            else if(dy>25){setExp(false);swiped=true;hy=null}
+          },{passive:true});
+          hd.addEventListener('touchend',function(){hy=null},{passive:true});
+          hd.addEventListener('click',function(){if(swiped){swiped=false;return}setExp(!isExp())});
+          var ly=null,ls=$('list');
+          ls.addEventListener('touchstart',function(e){ly=ls.scrollTop===0?e.touches[0].clientY:null},{passive:true});
+          ls.addEventListener('touchmove',function(e){
+            if(ly===null||!isExp())return;
+            if(e.touches[0].clientY-ly>60){setExp(false);ly=null}
+          },{passive:true});
           function meta(){
             var t=tracks[idx];if(!t)return;
             $('title').textContent=t.name;
@@ -258,7 +301,7 @@ jobs:
             m.setActionHandler('previoustrack',prev);m.setActionHandler('nexttrack',function(){next(false)})}catch(e){}
           }
           if(window.Android){
-            $('add').style.display='none';$('folder').style.display='none';
+            $('add').style.display='none';$('folder').style.display='none';$('web').style.display='';
             window.loadNative=function(){
               try{
                 if(!Android.hasPermission()){$('list').innerHTML='<div class="empty">Разрешите доступ к музыке<br>в настройках приложения</div>';return}
@@ -281,332 +324,3 @@ jobs:
           cat > 'MinPlayer/settings.gradle.kts' <<'__EOF__'
           pluginManagement {
               repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "MinPlayer"
-          include(":app")
-          __EOF__
-          mkdir -p 'MinPlayer'
-          cat > 'MinPlayer/build.gradle.kts' <<'__EOF__'
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
-          __EOF__
-          mkdir -p 'MinPlayer'
-          cat > 'MinPlayer/gradle.properties' <<'__EOF__'
-          org.gradle.jvmargs=-Xmx2g
-          android.useAndroidX=true
-          __EOF__
-          mkdir -p 'MinPlayer/app'
-          cat > 'MinPlayer/app/build.gradle.kts' <<'__EOF__'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-
-          android {
-              namespace = "com.example.minplayer"
-              compileSdk = 34
-
-              defaultConfig {
-                  applicationId = "com.example.minplayer"
-                  minSdk = 29
-                  targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
-              }
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          __EOF__
-          mkdir -p 'MinPlayer/app/src/main'
-          cat > 'MinPlayer/app/src/main/AndroidManifest.xml' <<'__EOF__'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-
-              <application
-                  android:allowBackup="true"
-                  android:label="Плеер"
-                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-
-                  <service
-                      android:name=".MusicService"
-                      android:exported="false"
-                      android:foregroundServiceType="mediaPlayback" />
-              </application>
-          </manifest>
-          __EOF__
-          mkdir -p 'MinPlayer/app/src/main/java/com/example/minplayer'
-          cat > 'MinPlayer/app/src/main/java/com/example/minplayer/MusicService.kt' <<'__EOF__'
-          package com.example.minplayer
-
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.PendingIntent
-          import android.app.Service
-          import android.content.Intent
-          import android.content.pm.ServiceInfo
-          import android.os.IBinder
-
-          class MusicService : Service() {
-              override fun onBind(intent: Intent?): IBinder? = null
-
-              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  val nm = getSystemService(NotificationManager::class.java)
-                  nm.createNotificationChannel(
-                      NotificationChannel("play", "Воспроизведение", NotificationManager.IMPORTANCE_LOW)
-                  )
-                  val pi = PendingIntent.getActivity(
-                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-                  )
-                  val n = Notification.Builder(this, "play")
-                      .setContentTitle("Плеер")
-                      .setContentText("Играет музыка")
-                      .setSmallIcon(android.R.drawable.ic_media_play)
-                      .setContentIntent(pi)
-                      .setOngoing(true)
-                      .build()
-                  startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                  return START_NOT_STICKY
-              }
-          }
-          __EOF__
-          mkdir -p 'MinPlayer/app/src/main/java/com/example/minplayer'
-          cat > 'MinPlayer/app/src/main/java/com/example/minplayer/MainActivity.kt' <<'__EOF__'
-          package com.example.minplayer
-
-          import android.Manifest
-          import android.app.Activity
-          import android.content.ContentUris
-          import android.content.Intent
-          import android.content.pm.PackageManager
-          import android.graphics.Bitmap
-          import android.os.Build
-          import android.os.Bundle
-          import android.provider.MediaStore
-          import android.util.Size
-          import android.webkit.JavascriptInterface
-          import android.webkit.WebResourceRequest
-          import android.webkit.WebResourceResponse
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
-          import org.json.JSONArray
-          import org.json.JSONObject
-          import java.io.ByteArrayInputStream
-          import java.io.ByteArrayOutputStream
-          import java.io.FilterInputStream
-
-          class MainActivity : Activity() {
-
-              private lateinit var web: WebView
-
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  web = WebView(this)
-                  setContentView(web)
-                  web.settings.javaScriptEnabled = true
-                  web.settings.domStorageEnabled = true
-                  web.settings.mediaPlaybackRequiresUserGesture = false
-                  web.webViewClient = object : WebViewClient() {
-                      override fun shouldInterceptRequest(
-                          view: WebView?, request: WebResourceRequest
-                      ): WebResourceResponse? = serve(request)
-                  }
-                  web.addJavascriptInterface(Bridge(), "Android")
-                  web.loadUrl("file:///android_asset/index.html")
-              }
-
-              private fun audioPermission(): String =
-                  if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-                  else Manifest.permission.READ_EXTERNAL_STORAGE
-
-              private fun granted(): Boolean =
-                  checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED
-
-              override fun onRequestPermissionsResult(
-                  requestCode: Int, permissions: Array<out String>, grantResults: IntArray
-              ) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  web.evaluateJavascript("window.loadNative && window.loadNative()", null)
-              }
-
-              override fun onBackPressed() {
-                  moveTaskToBack(true)
-              }
-
-              override fun onDestroy() {
-                  web.destroy()
-                  super.onDestroy()
-              }
-
-              private fun notFound() = WebResourceResponse(
-                  "text/plain", "utf-8", 404, "Not Found", HashMap(), ByteArrayInputStream(ByteArray(0))
-              )
-
-              private fun serve(req: WebResourceRequest): WebResourceResponse? {
-                  val u = req.url
-                  if (u.host != "app.local") return null
-                  val seg = u.pathSegments
-                  val id = seg.getOrNull(1)?.toLongOrNull() ?: return notFound()
-                  val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-                  return try {
-                      if (seg[0] == "art") {
-                          val bmp = contentResolver.loadThumbnail(uri, Size(512, 512), null)
-                          val bos = ByteArrayOutputStream()
-                          bmp.compress(Bitmap.CompressFormat.JPEG, 88, bos)
-                          WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bos.toByteArray()))
-                      } else {
-                          audio(uri, req)
-                      }
-                  } catch (e: Exception) {
-                      notFound()
-                  }
-              }
-
-              private fun audio(uri: android.net.Uri, req: WebResourceRequest): WebResourceResponse {
-                  val afd = contentResolver.openAssetFileDescriptor(uri, "r") ?: return notFound()
-                  val total = afd.length
-                  val range = req.requestHeaders["Range"] ?: req.requestHeaders["range"]
-                  var start = 0L
-                  var end = total - 1
-                  if (range != null && range.startsWith("bytes=")) {
-                      val p = range.removePrefix("bytes=").split("-")
-                      start = p[0].toLongOrNull() ?: 0L
-                      if (p.size > 1 && p[1].isNotEmpty()) {
-                          end = minOf(p[1].toLong(), total - 1)
-                      }
-                  }
-                  val fis = afd.createInputStream()
-                  fis.channel.position(afd.startOffset + start)
-                  val len = end - start + 1
-                  val body = object : FilterInputStream(fis) {
-                      var left = len
-                      override fun read(): Int {
-                          if (left <= 0) return -1
-                          val r = super.read()
-                          if (r >= 0) left--
-                          return r
-                      }
-                      override fun read(b: ByteArray, off: Int, n: Int): Int {
-                          if (left <= 0) return -1
-                          val r = super.read(b, off, minOf(n.toLong(), left).toInt())
-                          if (r > 0) left -= r
-                          return r
-                      }
-                      override fun close() {
-                          super.close()
-                          afd.close()
-                      }
-                  }
-                  val h = HashMap<String, String>()
-                  h["Accept-Ranges"] = "bytes"
-                  h["Content-Length"] = len.toString()
-                  h["Access-Control-Allow-Origin"] = "*"
-                  val mime = contentResolver.getType(uri) ?: "audio/mpeg"
-                  return if (range != null) {
-                      h["Content-Range"] = "bytes $start-$end/$total"
-                      WebResourceResponse(mime, null, 206, "Partial Content", h, body)
-                  } else {
-                      WebResourceResponse(mime, null, 200, "OK", h, body)
-                  }
-              }
-
-              inner class Bridge {
-                  @JavascriptInterface
-                  fun hasPermission(): Boolean = granted()
-
-                  @JavascriptInterface
-                  fun requestPermission() {
-                      runOnUiThread {
-                          val perms = if (Build.VERSION.SDK_INT >= 33)
-                              arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-                          else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-                          requestPermissions(perms, 1)
-                      }
-                  }
-
-                  @JavascriptInterface
-                  fun getTracks(): String {
-                      val arr = JSONArray()
-                      val proj = arrayOf(
-                          MediaStore.Audio.Media._ID,
-                          MediaStore.Audio.Media.TITLE,
-                          MediaStore.Audio.Media.ARTIST
-                      )
-                      val sel = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " +
-                          MediaStore.Audio.Media.DURATION + " >= 30000"
-                      contentResolver.query(
-                          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, sel, null,
-                          MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
-                      )?.use { c ->
-                          while (c.moveToNext()) {
-                              val artist = c.getString(2) ?: ""
-                              arr.put(
-                                  JSONObject()
-                                      .put("id", c.getLong(0))
-                                      .put("title", c.getString(1) ?: "")
-                                      .put("artist", if (artist == "<unknown>") "" else artist)
-                              )
-                          }
-                      }
-                      return arr.toString()
-                  }
-
-                  @JavascriptInterface
-                  fun setPlaying(playing: Boolean) {
-                      runOnUiThread {
-                          try {
-                              val i = Intent(this@MainActivity, MusicService::class.java)
-                              if (playing) startForegroundService(i) else stopService(i)
-                          } catch (e: Exception) {
-                          }
-                      }
-                  }
-              }
-          }
-          __EOF__
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
-
-      - name: Build APK
-        working-directory: MinPlayer
-        run: gradle assembleDebug --no-daemon
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: player-apk
-          path: MinPlayer/app/build/outputs/apk/debug/app-debug.apk
