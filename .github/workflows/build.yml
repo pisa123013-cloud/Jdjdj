@@ -324,3 +324,390 @@ jobs:
           cat > 'MinPlayer/settings.gradle.kts' <<'__EOF__'
           pluginManagement {
               repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MinPlayer"
+          include(":app")
+          __EOF__
+          mkdir -p 'MinPlayer'
+          cat > 'MinPlayer/build.gradle.kts' <<'__EOF__'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          __EOF__
+          mkdir -p 'MinPlayer'
+          cat > 'MinPlayer/gradle.properties' <<'__EOF__'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=true
+          __EOF__
+          mkdir -p 'MinPlayer/app'
+          cat > 'MinPlayer/app/build.gradle.kts' <<'__EOF__'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.minplayer"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.minplayer"
+                  minSdk = 29
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          __EOF__
+          mkdir -p 'MinPlayer/app/src/main'
+          cat > 'MinPlayer/app/src/main/AndroidManifest.xml' <<'__EOF__'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+              <application
+                  android:allowBackup="true"
+                  android:label="Плеер"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".MusicService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
+              </application>
+          </manifest>
+          __EOF__
+          mkdir -p 'MinPlayer/app/src/main/java/com/example/minplayer'
+          cat > 'MinPlayer/app/src/main/java/com/example/minplayer/MusicService.kt' <<'__EOF__'
+          package com.example.minplayer
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.IBinder
+
+          class MusicService : Service() {
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val nm = getSystemService(NotificationManager::class.java)
+                  nm.createNotificationChannel(
+                      NotificationChannel("play", "Воспроизведение", NotificationManager.IMPORTANCE_LOW)
+                  )
+                  val pi = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val n = Notification.Builder(this, "play")
+                      .setContentTitle("Плеер")
+                      .setContentText("Играет музыка")
+                      .setSmallIcon(android.R.drawable.ic_media_play)
+                      .setContentIntent(pi)
+                      .setOngoing(true)
+                      .build()
+                  startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                  return START_NOT_STICKY
+              }
+          }
+          __EOF__
+          mkdir -p 'MinPlayer/app/src/main/java/com/example/minplayer'
+          cat > 'MinPlayer/app/src/main/java/com/example/minplayer/MainActivity.kt' <<'__EOF__'
+          package com.example.minplayer
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.ContentUris
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.graphics.Bitmap
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.MediaStore
+          import android.util.Size
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebResourceRequest
+          import android.webkit.WebResourceResponse
+          import android.webkit.WebView
+          import android.webkit.WebViewClient
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.ByteArrayInputStream
+          import java.io.ByteArrayOutputStream
+          import java.io.FilterInputStream
+
+          class MainActivity : Activity() {
+
+              private lateinit var web: WebView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  web = WebView(this)
+                  setContentView(web)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.settings.mediaPlaybackRequiresUserGesture = false
+                  web.webViewClient = object : WebViewClient() {
+                      override fun shouldInterceptRequest(
+                          view: WebView?, request: WebResourceRequest
+                      ): WebResourceResponse? = serve(request)
+                  }
+                  web.addJavascriptInterface(Bridge(), "Android")
+                  web.loadUrl("file:///android_asset/index.html")
+              }
+
+              private fun audioPermission(): String =
+                  if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                  else Manifest.permission.READ_EXTERNAL_STORAGE
+
+              private fun granted(): Boolean =
+                  checkSelfPermission(audioPermission()) == PackageManager.PERMISSION_GRANTED
+
+              override fun onRequestPermissionsResult(
+                  requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+              ) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  web.evaluateJavascript("window.loadNative && window.loadNative()", null)
+              }
+
+              override fun onBackPressed() {
+                  web.evaluateJavascript(
+                      "(function(){var b=document.body;if(b.classList.contains('exp')){b.classList.remove('exp');return 1}return 0})()"
+                  ) { r ->
+                      if (r != "1") moveTaskToBack(true)
+                  }
+              }
+
+              override fun onDestroy() {
+                  web.destroy()
+                  super.onDestroy()
+              }
+
+              private fun notFound() = WebResourceResponse(
+                  "text/plain", "utf-8", 404, "Not Found", HashMap(), ByteArrayInputStream(ByteArray(0))
+              )
+
+              private fun serve(req: WebResourceRequest): WebResourceResponse? {
+                  val u = req.url
+                  if (u.host != "app.local") return null
+                  val seg = u.pathSegments
+                  if (seg.getOrNull(0) == "web") {
+                      return try { webCover(u) } catch (e: Exception) { notFound() }
+                  }
+                  val id = seg.getOrNull(1)?.toLongOrNull() ?: return notFound()
+                  val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                  return try {
+                      if (seg[0] == "art") {
+                          val bmp = contentResolver.loadThumbnail(uri, Size(512, 512), null)
+                          val bos = ByteArrayOutputStream()
+                          bmp.compress(Bitmap.CompressFormat.JPEG, 88, bos)
+                          WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bos.toByteArray()))
+                      } else {
+                          audio(uri, req)
+                      }
+                  } catch (e: Exception) {
+                      notFound()
+                  }
+              }
+
+              private val miss = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+              private fun httpBytes(url: String): ByteArray {
+                  val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                  c.connectTimeout = 8000
+                  c.readTimeout = 8000
+                  c.setRequestProperty("User-Agent", "Mozilla/5.0")
+                  try {
+                      return c.inputStream.readBytes()
+                  } finally {
+                      c.disconnect()
+                  }
+              }
+
+              private fun httpGet(url: String): String = String(httpBytes(url), Charsets.UTF_8)
+
+              private fun webCover(u: android.net.Uri): WebResourceResponse {
+                  val title = u.getQueryParameter("t") ?: ""
+                  val artist = u.getQueryParameter("a") ?: ""
+                  val key = (artist + "|" + title).lowercase()
+                  val f = java.io.File(cacheDir, "cov_" + key.hashCode() + ".jpg")
+                  if (f.exists()) return WebResourceResponse("image/jpeg", null, f.inputStream())
+                  if (title.isBlank() || miss.contains(key)) return notFound()
+                  val q = java.net.URLEncoder.encode((artist + " " + title).trim(), "UTF-8")
+                  var img: String? = null
+                  try {
+                      val j = JSONObject(httpGet("https://api.deezer.com/search?limit=1&q=" + q))
+                      img = j.getJSONArray("data").optJSONObject(0)?.getJSONObject("album")?.optString("cover_xl")
+                  } catch (e: Exception) {
+                  }
+                  if (img.isNullOrEmpty()) {
+                      try {
+                          val j = JSONObject(httpGet("https://itunes.apple.com/search?media=music&entity=song&limit=1&term=" + q))
+                          img = j.getJSONArray("results").optJSONObject(0)?.optString("artworkUrl100")?.replace("100x100", "600x600")
+                      } catch (e: Exception) {
+                      }
+                  }
+                  if (img.isNullOrEmpty()) {
+                      miss.add(key)
+                      return notFound()
+                  }
+                  return try {
+                      val bytes = httpBytes(img)
+                      f.writeBytes(bytes)
+                      WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bytes))
+                  } catch (e: Exception) {
+                      notFound()
+                  }
+              }
+
+              private fun audio(uri: android.net.Uri, req: WebResourceRequest): WebResourceResponse {
+                  val afd = contentResolver.openAssetFileDescriptor(uri, "r") ?: return notFound()
+                  val total = afd.length
+                  val range = req.requestHeaders["Range"] ?: req.requestHeaders["range"]
+                  var start = 0L
+                  var end = total - 1
+                  if (range != null && range.startsWith("bytes=")) {
+                      val p = range.removePrefix("bytes=").split("-")
+                      start = p[0].toLongOrNull() ?: 0L
+                      if (p.size > 1 && p[1].isNotEmpty()) {
+                          end = minOf(p[1].toLong(), total - 1)
+                      }
+                  }
+                  val fis = afd.createInputStream()
+                  fis.channel.position(afd.startOffset + start)
+                  val len = end - start + 1
+                  val body = object : FilterInputStream(fis) {
+                      var left = len
+                      override fun read(): Int {
+                          if (left <= 0) return -1
+                          val r = super.read()
+                          if (r >= 0) left--
+                          return r
+                      }
+                      override fun read(b: ByteArray, off: Int, n: Int): Int {
+                          if (left <= 0) return -1
+                          val r = super.read(b, off, minOf(n.toLong(), left).toInt())
+                          if (r > 0) left -= r
+                          return r
+                      }
+                      override fun close() {
+                          super.close()
+                          afd.close()
+                      }
+                  }
+                  val h = HashMap<String, String>()
+                  h["Accept-Ranges"] = "bytes"
+                  h["Content-Length"] = len.toString()
+                  h["Access-Control-Allow-Origin"] = "*"
+                  val mime = contentResolver.getType(uri) ?: "audio/mpeg"
+                  return if (range != null) {
+                      h["Content-Range"] = "bytes $start-$end/$total"
+                      WebResourceResponse(mime, null, 206, "Partial Content", h, body)
+                  } else {
+                      WebResourceResponse(mime, null, 200, "OK", h, body)
+                  }
+              }
+
+              inner class Bridge {
+                  @JavascriptInterface
+                  fun hasPermission(): Boolean = granted()
+
+                  @JavascriptInterface
+                  fun requestPermission() {
+                      runOnUiThread {
+                          val perms = if (Build.VERSION.SDK_INT >= 33)
+                              arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+                          else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                          requestPermissions(perms, 1)
+                      }
+                  }
+
+                  @JavascriptInterface
+                  fun getTracks(): String {
+                      val arr = JSONArray()
+                      val proj = arrayOf(
+                          MediaStore.Audio.Media._ID,
+                          MediaStore.Audio.Media.TITLE,
+                          MediaStore.Audio.Media.ARTIST
+                      )
+                      val sel = MediaStore.Audio.Media.IS_MUSIC + " != 0 AND " +
+                          MediaStore.Audio.Media.DURATION + " >= 30000"
+                      contentResolver.query(
+                          MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, sel, null,
+                          MediaStore.Audio.Media.TITLE + " COLLATE NOCASE ASC"
+                      )?.use { c ->
+                          while (c.moveToNext()) {
+                              val artist = c.getString(2) ?: ""
+                              arr.put(
+                                  JSONObject()
+                                      .put("id", c.getLong(0))
+                                      .put("title", c.getString(1) ?: "")
+                                      .put("artist", if (artist == "<unknown>") "" else artist)
+                              )
+                          }
+                      }
+                      return arr.toString()
+                  }
+
+                  @JavascriptInterface
+                  fun setPlaying(playing: Boolean) {
+                      runOnUiThread {
+                          try {
+                              val i = Intent(this@MainActivity, MusicService::class.java)
+                              if (playing) startForegroundService(i) else stopService(i)
+                          } catch (e: Exception) {
+                          }
+                      }
+                  }
+              }
+          }
+          __EOF__
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build APK
+        working-directory: MinPlayer
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-apk
+          path: MinPlayer/app/build/outputs/apk/debug/app-debug.apk
