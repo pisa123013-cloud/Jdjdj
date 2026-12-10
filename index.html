@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Плеер</title>
+<style>
+:root{--bg:#f6f5f2;--fg:#1a1a1a;--mute:#8a8a85;--line:#dcdad4;--acc:#1a1a1a;--accfg:#f6f5f2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101010;--fg:#ececea;--mute:#77776f;--line:#2a2a28;--acc:#ececea;--accfg:#101010}}
+:root[data-theme="dark"]{--bg:#101010;--fg:#ececea;--mute:#77776f;--line:#2a2a28;--acc:#ececea;--accfg:#101010}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{--sp:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:0 24px;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+#bgimg,#bgdim{position:fixed;inset:0;z-index:-1;display:none}
+#bgimg{background-size:cover;background-position:center}
+#bgdim{background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;color:var(--mute);font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--fg);margin-right:-10px}
+.ib svg{width:24px;height:24px;fill:currentColor}
+.add{border:1px solid var(--line);border-radius:20px;padding:9px 16px;color:var(--fg);font-size:13px}
+.now{flex:0 0 auto;padding-top:12px}
+.dwrap{height:calc((min(52vw,220px) + 28px)*(1 - var(--sp)));opacity:calc(1 - var(--sp)*1.3);overflow:hidden}
+.disc{width:min(52vw,220px);aspect-ratio:1;margin:0 auto 28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;background-size:cover;background-position:center}
+.disc i{width:14%;aspect-ratio:1;border-radius:50%;background:var(--fg);transition:transform .4s}
+.playing .disc i{transform:scale(1.5)}
+.disc.cov{border-color:transparent}
+.disc.cov i{display:none}
+.title{font-size:calc(22px - 4px*var(--sp));font-weight:600;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--mute);font-size:14px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swrap{max-height:calc(76px*(1 - var(--sp)));opacity:calc(1 - var(--sp)*1.3);overflow:hidden}
+.seek{margin:24px 0 6px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--fg) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--fg);margin-top:-6px}
+input[type=range].big::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--line)}
+input[type=range].big::-webkit-slider-thumb{width:22px;height:22px;margin-top:-6px;border:2px solid var(--bg);background:var(--fg)}
+input[type=range].hue::-webkit-slider-runnable-track{background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.times{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;justify-content:space-between;padding:14px 0 6px}
+.ctl button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--mute)}
+.ctl button.on{color:var(--fg)}
+.ctl .play{width:68px;height:68px;background:var(--acc);color:var(--accfg)}
+svg{width:24px;height:24px;fill:currentColor}
+.play svg{width:28px;height:28px}
+.handle{display:flex;justify-content:center;align-items:center;height:40px;margin:0 -24px;touch-action:none;color:var(--mute);cursor:pointer}
+.handle svg{transform:rotate(calc(var(--sp)*180deg))}
+.list{flex:1;min-height:0;overflow-y:auto;border-top:1px solid var(--line);margin:0 -24px;padding:0 24px;overscroll-behavior:contain;touch-action:none}
+.item{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+.item.cur{color:var(--fg);font-weight:600}
+.item span:first-child{width:20px;font-size:12px;font-variant-numeric:tabular-nums}
+.item span:last-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.empty{color:var(--mute);text-align:center;padding:40px 0;font-size:14px;line-height:1.6}
+.settings{position:fixed;inset:0;z-index:20;max-width:560px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 24px env(safe-area-inset-bottom,0px);transform:translateY(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+.settings.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-size:20px;font-weight:600}
+.sb{flex:1;overflow-y:auto}
+.sec{padding:18px 0;border-top:1px solid var(--line)}
+h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.trow{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 0;font-size:15px;text-align:left}
+.trow i{flex:none;width:44px;height:26px;border-radius:13px;border:1px solid var(--line);position:relative;transition:background .2s}
+.trow i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--mute);transition:transform .2s,background .2s}
+.trow.on i{background:var(--acc);border-color:var(--acc)}
+.trow.on i::after{transform:translateX(18px);background:var(--accfg)}
+.hint{margin:4px 0 0;font-size:12px;line-height:1.5;color:var(--mute)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;padding:10px 0;font-size:14px;color:var(--mute)}
+.seg button.on{background:var(--acc);color:var(--accfg)}
+.swt{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:8px 0 10px}
+.swt button{aspect-ratio:1;border-radius:50%;border:2px solid var(--line)}
+.swt button.on{border-color:var(--fg)}
+.lb{margin:14px 0 4px;font-size:13px;color:var(--mute)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="bgimg"></div><div id="bgdim"></div>
+<header><span>Плеер</span><button class="ib" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></button></header>
+<section class="now">
+  <div class="dwrap"><div class="disc" id="disc"><i></i></div></div>
+  <h1 class="title" id="title">Ничего не выбрано</h1>
+  <p class="sub" id="sub">Добавьте музыку в настройках</p>
+  <div class="swrap">
+    <div class="seek"><input type="range" id="seek" min="0" max="1000" value="0"></div>
+    <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </div>
+  <div class="ctl">
+    <button id="shuf" aria-label="Перемешать"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-3.1 4.4L8.4 16.5A2 2 0 0 1 6.8 17H3v-2h3.5l5.2-7.4A2 2 0 0 1 13.4 7H17V3zM3 7h3.8a2 2 0 0 1 1.6.8l1 1.4-1.2 1.7L6.5 9H3V7zm14 8l4 4-4 4v-3h-3.6a2 2 0 0 1-1.6-.8l-1-1.4 1.2-1.7 1.2 1.7H17v-3z"/></svg></button>
+    <button id="prev" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L10 12z"/></svg></button>
+    <button id="play" class="play" aria-label="Играть"><svg viewBox="0 0 24 24"><path id="pi" d="M8 5v14l11-7z"/></svg></button>
+    <button id="next" aria-label="Вперёд"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6l10 6-10 6z"/></svg></button>
+    <button id="rep" aria-label="Повтор"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
+  </div>
+</section>
+<div class="handle" id="handle" aria-label="Список"><svg viewBox="0 0 24 24"><path d="M7.4 15.4L12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg></div>
+<div class="list" id="list"></div>
+<audio id="a" preload="metadata"></audio>
+
+<div class="settings" id="settings">
+  <div class="sh"><span>Настройки</span><button class="add" id="sclose">Готово</button></div>
+  <div class="sb">
+    <div class="sec" id="secMusic"><h3>Музыка</h3>
+      <div class="row2"><button class="add" id="add">Выбрать файлы</button><button class="add" id="folder">Папка с mp3</button></div>
+    </div>
+    <div class="sec"><h3>Обложки</h3><div id="tg"></div>
+      <p class="hint" id="hint" style="display:none">Неподходящими считаются обложки от другого трека или с рекламой сайта: если в сети найден точный трек, обложка заменяется. Название трека отправляется в Deezer и iTunes.</p>
+    </div>
+    <div class="sec"><h3>Оформление</h3>
+      <div class="seg" id="mode"><button data-m="auto">Авто</button><button data-m="light">Светлая</button><button data-m="dark">Тёмная</button></div>
+      <p class="lb">Цвет темы</p>
+      <div class="swt" id="swt"></div>
+      <input type="range" class="big hue" id="hue" min="0" max="360" value="210">
+      <p class="lb">Яркость цвета</p>
+      <input type="range" class="big" id="lig" min="25" max="75" value="50">
+      <div class="row2"><button class="add" id="rst">Стандартный цвет</button></div>
+      <p class="lb">Фон</p>
+      <div class="row2"><button class="add" id="pick">Выбрать фото из галереи</button><button class="add" id="unpick">Убрать фото</button></div>
+      <p class="lb">Затемнение фона</p>
+      <input type="range" class="big" id="dim" min="0" max="90" value="55">
+      <input type="file" id="img" accept="image/*" hidden>
+    </div>
+  </div>
+</div>
+<input type="file" id="file" accept="audio/*" multiple hidden>
+<input type="file" id="dir" webkitdirectory multiple hidden>
+
+<script src="app.js"></script>
+</body>
+</html>
