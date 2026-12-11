@@ -3,20 +3,20 @@ var $=function(i){return document.getElementById(i)},ls=$('list'),S=$('settings'
 var NAT=!!window.Android;
 /* In the Android app the audio is played natively (MediaPlayer); this object mimics <audio>. */
 function makeNativeAudio(){
-  var o={paused:true,duration:NaN,onplay:null,onpause:null,onended:null,onloadedmetadata:null,ontimeupdate:null,onseeked:null},t=0,meta=false;
+  var o={paused:true,duration:NaN,onplay:null,onpause:null,onended:null,onloadedmetadata:null,ontimeupdate:null,onseeked:null},t=0,meta=false,lock=0;
   Object.defineProperty(o,'src',{set:function(u){
     if(!o.paused){o.paused=true;if(o.onpause)o.onpause()}
-    t=0;meta=false;o.duration=NaN;
+    lock=performance.now()+900;t=0;meta=false;o.duration=NaN;
     Android.pLoad(parseInt(String(u).split('/').pop(),10),false);
   }});
   Object.defineProperty(o,'currentTime',{get:function(){return t},set:function(v){t=v;Android.pSeek(Math.round(v*1000))}});
-  o.play=function(){Android.pPlay();if(o.paused){o.paused=false;if(o.onplay)o.onplay()}return Promise.resolve()};
-  o.pause=function(){Android.pPause();if(!o.paused){o.paused=true;if(o.onpause)o.onpause()}};
+  o.play=function(){lock=performance.now()+700;Android.pPlay();if(o.paused){o.paused=false;if(o.onplay)o.onplay()}return Promise.resolve()};
+  o.pause=function(){lock=performance.now()+700;Android.pPause();if(!o.paused){o.paused=true;if(o.onpause)o.onpause()}};
   setInterval(function(){
     var st=String(Android.pState()).split('|'),pl=st[0]==='1',dur=+st[2]||0;
     t=(+st[1]||0)/1000;
     if(dur>0&&!meta){meta=true;o.duration=dur/1000;if(o.onloadedmetadata)o.onloadedmetadata()}
-    if(pl===o.paused){o.paused=!pl;if(pl){if(o.onplay)o.onplay()}else if(o.onpause)o.onpause()}
+    if(performance.now()>=lock&&pl===o.paused){o.paused=!pl;if(pl){if(o.onplay)o.onplay()}else if(o.onpause)o.onpause()}
     if(o.ontimeupdate)o.ontimeupdate();
   },250);
   window.__np=function(e){

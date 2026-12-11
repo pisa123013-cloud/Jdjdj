@@ -524,15 +524,20 @@ object NativePlayer {
     private fun requestFocus() {
         val c = ctx ?: return
         val am = c.getSystemService(AudioManager::class.java)
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(attrs)
-            .setOnAudioFocusChangeListener { ch ->
-                if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                    pause()
+        // One request object is reused: a new request with a new listener made the
+        // old one receive AUDIOFOCUS_LOSS and immediately pause the player again.
+        var req = focus
+        if (req == null) {
+            req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(attrs)
+                .setOnAudioFocusChangeListener { ch ->
+                    if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                        pause()
+                    }
                 }
-            }
-            .build()
-        focus = req
+                .build()
+            focus = req
+        }
         am.requestAudioFocus(req)
     }
 
