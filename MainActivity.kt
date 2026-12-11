@@ -3,10 +3,16 @@ package com.example.minplayer
 import android.Manifest
 import android.app.Activity
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.PowerManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +49,11 @@ class MainActivity : Activity() {
         @Volatile
         var current: MainActivity? = null
 
+        fun js(code: String) {
+            val a = current ?: return
+            a.runOnUiThread { a.web.evaluateJavascript(code, null) }
+        }
+
         fun cmd(c: String) {
             val a = current ?: return
             a.runOnUiThread {
@@ -59,6 +70,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         current = this
+        NativePlayer.init(this)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) {
@@ -165,6 +177,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         current = null
+        NativePlayer.release()
         stopService(Intent(this, MusicService::class.java))
         web.destroy()
         super.onDestroy()
@@ -347,6 +360,29 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun pLoad(id: Double, autoplay: Boolean) {
+            runOnUiThread { NativePlayer.load(id.toLong(), autoplay) }
+        }
+
+        @JavascriptInterface
+        fun pPlay() {
+            runOnUiThread { NativePlayer.play() }
+        }
+
+        @JavascriptInterface
+        fun pPause() {
+            runOnUiThread { NativePlayer.pause() }
+        }
+
+        @JavascriptInterface
+        fun pSeek(ms: Double) {
+            runOnUiThread { NativePlayer.seek(ms.toInt()) }
+        }
+
+        @JavascriptInterface
+        fun pState(): String = NativePlayer.state()
+
+        @JavascriptInterface
         fun setBars(dark: Boolean) {
             runOnUiThread {
                 darkBars = dark
@@ -418,5 +454,145 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+}
+
+// Native playback: MediaPlayer is far more reliable for seeking than streaming through WebView.
+object NativePlayer {
+    private var ctx: Context? = null
+    private var mp: MediaPlayer? = null
+    private var focus: AudioFocusRequest? = null
+    @Volatile private var prepared = false
+    @Volatile private var wantPlay = false
+    @Volatile private var gen = 0
+
+    private val attrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+        .build()
+
+    fun init(c: Context) {
+        ctx = c.applicationContext
+    }
+
+    private fun notifyJs(e: String) {
+        MainActivity.js("window.__np && window.__np('" + e + "')")
+    }
+
+    fun load(id: Long, autoplay: Boolean) {
+        val c = ctx ?: return
+        release()
+        wantPlay = autoplay
+        val my = ++gen
+        val m = MediaPlayer()
+        mp = m
+        try {
+            m.setAudioAttributes(attrs)
+            m.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK)
+            m.setDataSource(c, ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id))
+        } catch (e: Exception) {
+            wantPlay = false
+            notifyJs("error")
+            return
+        }
+        m.setOnPreparedListener {
+            if (my == gen) {
+                prepared = true
+                if (wantPlay) startNow()
+                notifyJs("prepared")
+            }
+        }
+        m.setOnCompletionListener {
+            if (my == gen) {
+                wantPlay = false
+                notifyJs("ended")
+            }
+        }
+        m.setOnSeekCompleteListener {
+            if (my == gen) notifyJs("seeked")
+        }
+        m.setOnErrorListener { _, _, _ ->
+            if (my == gen) {
+                wantPlay = false
+                notifyJs("error")
+            }
+            true
+        }
+        m.prepareAsync()
+    }
+
+    private fun requestFocus() {
+        val c = ctx ?: return
+        val am = c.getSystemService(AudioManager::class.java)
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener { ch ->
+                if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    pause()
+                }
+            }
+            .build()
+        focus = req
+        am.requestAudioFocus(req)
+    }
+
+    private fun startNow() {
+        try {
+            requestFocus()
+            mp?.start()
+        } catch (e: Exception) {
+        }
+    }
+
+    fun play() {
+        wantPlay = true
+        if (prepared) startNow()
+    }
+
+    fun pause() {
+        wantPlay = false
+        try {
+            if (prepared) mp?.pause()
+        } catch (e: Exception) {
+        }
+    }
+
+    fun seek(ms: Int) {
+        try {
+            if (prepared) mp?.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST)
+        } catch (e: Exception) {
+        }
+    }
+
+    fun state(): String {
+        var pos = 0
+        var dur = 0
+        val m = mp
+        if (prepared && m != null) {
+            try {
+                pos = m.currentPosition
+                dur = m.duration
+            } catch (e: Exception) {
+            }
+        }
+        return (if (wantPlay) "1" else "0") + "|" + pos + "|" + dur
+    }
+
+    fun release() {
+        gen++
+        prepared = false
+        wantPlay = false
+        try {
+            val c = ctx
+            val f = focus
+            if (c != null && f != null) c.getSystemService(AudioManager::class.java).abandonAudioFocusRequest(f)
+        } catch (e: Exception) {
+        }
+        focus = null
+        try {
+            mp?.release()
+        } catch (e: Exception) {
+        }
+        mp = null
     }
 }

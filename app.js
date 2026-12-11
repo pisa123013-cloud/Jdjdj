@@ -1,6 +1,31 @@
 (function(){
-var $=function(i){return document.getElementById(i)},au=$('a'),ls=$('list'),S=$('settings');
+var $=function(i){return document.getElementById(i)},ls=$('list'),S=$('settings');
 var NAT=!!window.Android;
+/* In the Android app the audio is played natively (MediaPlayer); this object mimics <audio>. */
+function makeNativeAudio(){
+  var o={paused:true,duration:NaN,onplay:null,onpause:null,onended:null,onloadedmetadata:null,ontimeupdate:null,onseeked:null},t=0,meta=false;
+  Object.defineProperty(o,'src',{set:function(u){
+    if(!o.paused){o.paused=true;if(o.onpause)o.onpause()}
+    t=0;meta=false;o.duration=NaN;
+    Android.pLoad(parseInt(String(u).split('/').pop(),10),false);
+  }});
+  Object.defineProperty(o,'currentTime',{get:function(){return t},set:function(v){t=v;Android.pSeek(Math.round(v*1000))}});
+  o.play=function(){Android.pPlay();if(o.paused){o.paused=false;if(o.onplay)o.onplay()}return Promise.resolve()};
+  o.pause=function(){Android.pPause();if(!o.paused){o.paused=true;if(o.onpause)o.onpause()}};
+  setInterval(function(){
+    var st=String(Android.pState()).split('|'),pl=st[0]==='1',dur=+st[2]||0;
+    t=(+st[1]||0)/1000;
+    if(dur>0&&!meta){meta=true;o.duration=dur/1000;if(o.onloadedmetadata)o.onloadedmetadata()}
+    if(pl===o.paused){o.paused=!pl;if(pl){if(o.onplay)o.onplay()}else if(o.onpause)o.onpause()}
+    if(o.ontimeupdate)o.ontimeupdate();
+  },250);
+  window.__np=function(e){
+    if(e==='ended'){o.paused=true;if(o.onended)o.onended()}
+    else if(e==='seeked'){if(o.onseeked)o.onseeked()}
+  };
+  return o;
+}
+var au=NAT?makeNativeAudio():$('a');
 var tracks=[],idx=-1,shuffle=false,repeat=false,seen={};
 var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0};
 try{var sv=JSON.parse(localStorage.getItem('prefs')||'{}');for(var k in sv)P_[k]=sv[k]}catch(e){}
