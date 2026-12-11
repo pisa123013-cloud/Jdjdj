@@ -6,11 +6,14 @@ import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Size
+import android.view.View
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -31,7 +34,22 @@ import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : Activity() {
 
-    private lateinit var web: WebView
+    lateinit var web: WebView
+    private var insTop = 0f
+    private var insBottom = 0f
+    private var darkBars = true
+
+    companion object {
+        @Volatile
+        var current: MainActivity? = null
+
+        fun cmd(c: String) {
+            val a = current ?: return
+            a.runOnUiThread {
+                a.web.evaluateJavascript("window.nativeCmd && window.nativeCmd('" + c + "')", null)
+            }
+        }
+    }
     private var fileCb: ValueCallback<Array<Uri>>? = null
 
     private class Cand(val title: String, val artist: String, val img: String)
@@ -40,8 +58,29 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = this
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 28) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = lp
+        }
+        applyBars()
         web = WebView(this)
         setContentView(web)
+        web.setOnApplyWindowInsetsListener { _, insets ->
+            val d = resources.displayMetrics.density
+            insTop = insets.systemWindowInsetTop / d
+            insBottom = insets.systemWindowInsetBottom / d
+            pushInsets()
+            insets
+        }
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
@@ -49,6 +88,10 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(
                 view: WebView?, request: WebResourceRequest
             ): WebResourceResponse? = serve(request)
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                pushInsets()
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -80,6 +123,26 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun applyBars() {
+        var f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        if (!darkBars) {
+            f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (Build.VERSION.SDK_INT >= 26) f = f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = f
+    }
+
+    private fun pushInsets() {
+        if (!::web.isInitialized) return
+        web.evaluateJavascript(
+            "document.documentElement.style.setProperty('--sat','" + insTop + "px');" +
+                "document.documentElement.style.setProperty('--sab','" + insBottom + "px')",
+            null
+        )
+    }
+
     private fun audioPermission(): String =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
         else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -101,6 +164,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        current = null
+        stopService(Intent(this, MusicService::class.java))
         web.destroy()
         super.onDestroy()
     }
@@ -109,8 +174,10 @@ class MainActivity : Activity() {
         "text/plain", "utf-8", 404, "Not Found", HashMap(), ByteArrayInputStream(ByteArray(0))
     )
 
-    private fun jpeg(bytes: ByteArray) =
-        WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bytes))
+    private fun jpeg(bytes: ByteArray) = WebResourceResponse(
+        "image/jpeg", null, 200, "OK",
+        hashMapOf("Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(bytes)
+    )
 
     private fun serve(req: WebResourceRequest): WebResourceResponse? {
         val u = req.url
@@ -277,6 +344,14 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun setBars(dark: Boolean) {
+            runOnUiThread {
+                darkBars = dark
+                applyBars()
+            }
+        }
+
+        @JavascriptInterface
         fun hasPermission(): Boolean = granted()
 
         @JavascriptInterface
@@ -317,11 +392,25 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun setPlaying(playing: Boolean) {
+        fun updateMedia(
+            title: String, artist: String, playing: Boolean,
+            pos: Double, dur: Double, art: String
+        ) {
             runOnUiThread {
                 try {
+                    if (!playing && !MusicService.running) return@runOnUiThread
                     val i = Intent(this@MainActivity, MusicService::class.java)
-                    if (playing) startForegroundService(i) else stopService(i)
+                        .setAction(MusicService.ACT_UPDATE)
+                        .putExtra("title", title)
+                        .putExtra("artist", artist)
+                        .putExtra("playing", playing)
+                        .putExtra("pos", pos.toLong())
+                        .putExtra("dur", dur.toLong())
+                    val c = art.indexOf(',')
+                    if (c > 0) {
+                        i.putExtra("art", android.util.Base64.decode(art.substring(c + 1), android.util.Base64.DEFAULT))
+                    }
+                    if (MusicService.running) startService(i) else startForegroundService(i)
                 } catch (e: Exception) {
                 }
             }
