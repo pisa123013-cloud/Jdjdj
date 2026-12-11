@@ -66,6 +66,7 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
+                      android:launchMode="singleTask"
                       android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -79,42 +80,6 @@ jobs:
                       android:foregroundServiceType="mediaPlayback" />
               </application>
           </manifest>
-          __EOF__
-          mkdir -p 'MinPlayer/app/src/main/java/com/example/minplayer'
-          cat > 'MinPlayer/app/src/main/java/com/example/minplayer/MusicService.kt' <<'__EOF__'
-          package com.example.minplayer
-
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.PendingIntent
-          import android.app.Service
-          import android.content.Intent
-          import android.content.pm.ServiceInfo
-          import android.os.IBinder
-
-          class MusicService : Service() {
-              override fun onBind(intent: Intent?): IBinder? = null
-
-              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  val nm = getSystemService(NotificationManager::class.java)
-                  nm.createNotificationChannel(
-                      NotificationChannel("play", "Воспроизведение", NotificationManager.IMPORTANCE_LOW)
-                  )
-                  val pi = PendingIntent.getActivity(
-                      this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
-                  )
-                  val n = Notification.Builder(this, "play")
-                      .setContentTitle("Плеер")
-                      .setContentText("Играет музыка")
-                      .setSmallIcon(android.R.drawable.ic_media_play)
-                      .setContentIntent(pi)
-                      .setOngoing(true)
-                      .build()
-                  startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                  return START_NOT_STICKY
-              }
-          }
           __EOF__
           mkdir -p 'MinPlayer/app/src/main/res/drawable'
           cat > 'MinPlayer/app/src/main/res/drawable/ic_launcher_foreground.xml' <<'__EOF__'
@@ -181,14 +146,14 @@ jobs:
           include(":app")
           __EOF__
 
-      - name: Add uploaded files (index.html, app.js, MainActivity.kt)
+      - name: Add uploaded files (index.html, app.js, MainActivity.kt, MusicService.kt)
         run: |
-          for f in index.html app.js MainActivity.kt; do
+          for f in index.html app.js MainActivity.kt MusicService.kt; do
             test -f "$f" || { echo "Не найден файл $f в корне репозитория"; exit 1; }
           done
           mkdir -p MinPlayer/app/src/main/assets MinPlayer/app/src/main/java/com/example/minplayer
           cp index.html app.js MinPlayer/app/src/main/assets/
-          cp MainActivity.kt MinPlayer/app/src/main/java/com/example/minplayer/
+          cp MainActivity.kt MusicService.kt MinPlayer/app/src/main/java/com/example/minplayer/
 
       - uses: gradle/actions/setup-gradle@v4
         with:
