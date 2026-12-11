@@ -27,6 +27,21 @@ function pushMedia(){
     if(!curCover)send('');else toThumb(curCover,send);
   },150);
 }
+var SITE='com|ru|net|org|me|fm|su|ua|by|kz|biz|info|xyz|cc|to|io|pro|top|club|online|site|tv|ws';
+var RX1=new RegExp('[\\[(][^\\])]*(\\.('+SITE+')\\b|www\\.|https?:|mp3|скач|download|official|lyrics|клип|video)[^\\])]*[\\])]','gi');
+var RX2=new RegExp('(https?:\\/\\/)?(www\\.)?[a-z0-9-]+\\.('+SITE+')\\b\\S*','gi');
+function cl(s){
+  s=(s||'').replace(RX1,' ').replace(RX2,' ').replace(/_/g,' ').replace(/^\s*\d{1,3}\s*[-._)]\s+/,'');
+  return s.replace(/\s+/g,' ').replace(/\s+(скачать|download)(\s+(бесплатно|free))?(\s+(на|с|on|from))?\s*$/i,'').replace(/^[\s\-\u2013\u2014|:]+|[\s\-\u2013\u2014|:]+$/g,'').trim();
+}
+function tidy(name,artist){
+  var n=cl(name),a=cl(artist),m=n.match(/^(.+?)\s+[-\u2013\u2014]\s+(.+)$/);
+  if(m){
+    if(!a){a=m[1].trim();n=m[2].trim()}
+    else if(m[1].trim().toLowerCase()===a.toLowerCase())n=m[2].trim();
+  }
+  return {name:n||cl(name)||name||'',artist:a};
+}
 function fmt(s){if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function clean(n){return n.replace(/\.[^.]+$/,'').replace(/_/g,' ')}
 function empty(m){ls.innerHTML='<div class="empty">'+m+'</div>'}
@@ -36,7 +51,9 @@ function render(){
   tracks.forEach(function(t,i){
     var b=document.createElement('div');b.className='item'+(i===idx?' cur':'');
     var n=document.createElement('span');n.className='ix';n.textContent=i+1;
-    var s=document.createElement('span');s.className='nm';s.textContent=t.name;
+    var s=document.createElement('span');s.className='nm';
+    var tt=document.createElement('span');tt.className='tt';tt.textContent=t.name;s.appendChild(tt);
+    if(t.artist){var ar=document.createElement('span');ar.className='ar';ar.textContent=t.artist;s.appendChild(ar)}
     var ib=document.createElement('button');ib.className='rowib'+(cvSet[t.key]?' on':'');ib.setAttribute('aria-label','Обложка трека');
     ib.innerHTML='<svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>';
     ib.onclick=function(e){e.stopPropagation();openCv(t)};
@@ -77,8 +94,7 @@ function load(i,go){
   meta();render();
   if(!t.tagged){t.tagged=true;readTag(t.file).then(function(r){
     if(!r)return;
-    if(r.title)t.name=r.title;
-    if(r.artist)t.artist=r.artist;
+    var q=tidy(r.title||t.name,r.artist||t.artist);t.name=q.name;t.artist=q.artist;
     if(r.cover)t.cover=r.cover;
     if(tracks[idx]===t){meta();render()}
   })}
@@ -148,7 +164,7 @@ function addFiles(files){
   var first=tracks.length,n=0;
   files.forEach(function(f){
     var k=f.name+'|'+f.size;if(seen[k])return;seen[k]=1;n++;
-    tracks.push({name:clean(f.name),file:f,key:k,url:URL.createObjectURL(f)});
+    var q=tidy(clean(f.name),'');tracks.push({name:q.name,artist:q.artist,file:f,key:k,url:URL.createObjectURL(f)});
   });
   if(!n){$('sub').textContent='Эти треки уже добавлены';return}
   S.classList.remove('open');
@@ -401,7 +417,7 @@ if(NAT){
       if(!Android.hasPermission()){empty('Разрешите доступ к музыке<br>в настройках приложения');return}
       var list=JSON.parse(Android.getTracks()),wasEmpty=idx<0;
       tracks=[];
-      list.forEach(function(t){tracks.push({name:t.title||'Без названия',key:'n'+t.id,artist:t.artist,url:'https://app.local/audio/'+t.id,cover:'https://app.local/art/'+t.id,tagged:true})});
+      list.forEach(function(t){var q=tidy(t.title||'Без названия',t.artist||'');tracks.push({name:q.name,key:'n'+t.id,artist:q.artist,url:'https://app.local/audio/'+t.id,cover:'https://app.local/art/'+t.id,tagged:true})});
       if(!tracks.length){empty('На устройстве не найдено музыки');return}
       if(wasEmpty)load(0,false);else render();
     }catch(e){}

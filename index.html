@@ -49,9 +49,10 @@ svg{width:24px;height:24px;fill:currentColor}
 .item{display:flex;gap:10px;align-items:center;width:100%;padding:6px 0 6px 0;border-bottom:1px solid var(--line);color:var(--ti,var(--mute));cursor:pointer}
 .item.cur{color:var(--tt,var(--fg));font-weight:600}
 .item .ix{width:20px;flex:none;font-size:12px;font-variant-numeric:tabular-nums}
-.item .nm{flex:1;min-width:0;padding:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
-.rowib{flex:none;width:40px;height:40px;display:grid;place-items:center;color:var(--mute);opacity:.6}
-.rowib.on{color:var(--acc);opacity:1}
+.item .nm{flex:1;min-width:0;padding:8px 0;font-size:15px;display:flex;flex-direction:column}
+.item .nm .tt,.item .nm .ar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .nm .ar{font-size:12px;font-weight:400;opacity:.7;margin-top:2px}
+.rowib{flex:none;width:44px;height:44px;display:grid;place-items:center;color:transparent;opacity:0;outline:none}
 .rowib svg{width:20px;height:20px}
 body.tc .item:not(.cur){opacity:.7}
 body.tc .sub{opacity:.75}
@@ -117,7 +118,7 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     </div>
     <div class="sec"><h3>Форма обложки</h3>
       <div class="seg" id="shape"><button data-s="circle">Круг</button><button data-s="round">Скруглённый квадрат</button><button data-s="square">Квадрат</button></div>
-      <p class="hint">Свою обложку для трека можно выбрать значком картинки справа от трека в списке.</p>
+      <p class="hint">Чтобы выбрать свою обложку для трека, нажмите на правый край его строки в списке (там невидимая кнопка).</p>
     </div>
     <div class="sec"><h3>Цвет текста треков</h3><div id="pkText"></div></div>
     <div class="sec"><h3>Оформление</h3>
