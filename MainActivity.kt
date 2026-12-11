@@ -307,6 +307,9 @@ class MainActivity : Activity() {
                 end = minOf(p[1].toLong(), total - 1)
             }
         }
+        // Serve media in limited chunks: long-lived streams exhausted the WebView
+        // thread pool after several seeks and playback froze.
+        if (range != null) end = minOf(end, start + 2L * 1024 * 1024 - 1)
         val fis = afd.createInputStream()
         fis.channel.position(afd.startOffset + start)
         val len = end - start + 1

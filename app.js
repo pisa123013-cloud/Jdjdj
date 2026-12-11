@@ -2,13 +2,14 @@
 var $=function(i){return document.getElementById(i)},au=$('a'),ls=$('list'),S=$('settings');
 var NAT=!!window.Android;
 var tracks=[],idx=-1,shuffle=false,repeat=false,seen={};
-var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null};
+var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0};
 try{var sv=JSON.parse(localStorage.getItem('prefs')||'{}');for(var k in sv)P_[k]=sv[k]}catch(e){}
 function save(){try{localStorage.setItem('prefs',JSON.stringify(P_))}catch(e){}}
 var PLAY='M8 5v14l11-7z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
 var cvSet={};try{cvSet=JSON.parse(localStorage.getItem('cvlist')||'{}')}catch(e){}
 function saveCv(){try{localStorage.setItem('cvlist',JSON.stringify(cvSet))}catch(e){}}
 function custom(t){if(!cvSet[t.key])return null;try{return localStorage.getItem('cv:'+t.key)}catch(e){return null}}
+function gcov(){try{return localStorage.getItem('gcover')}catch(e){return null}}
 var curCover='',mediaTimer=0;
 function toThumb(src,cb){
   var im=new Image();im.crossOrigin='anonymous';
@@ -64,7 +65,12 @@ function render(){
 function showCover(){
   var t=tracks[idx],d=$('disc');
   d.style.backgroundImage='';d.classList.remove('cov');curCover='';
-  if(!P_.covers||!t){pushMedia();return}
+  if(!t){pushMedia();return}
+  if(!P_.covers){
+    var gc=gcov();
+    if(gc){d.style.backgroundImage='url("'+gc+'")';d.classList.add('cov');curCover=gc}
+    pushMedia();return;
+  }
   var enc=encodeURIComponent;
   var w=function(l){return 'https://app.local/web?t='+enc(t.name)+'&a='+enc(t.artist||'')+(l?'&l=1':'')};
   var s=[],cu=custom(t);
@@ -336,7 +342,11 @@ function applyLook(){
   document.body.classList.toggle('tc',!!P_.txt);
   if(P_.txt){st.setProperty('--tt',P_.txt);st.setProperty('--ts',P_.txt);st.setProperty('--ti',P_.txt)}
   st.setProperty('--cr',{circle:'50%',round:'22%',square:'0'}[P_.shape]||'50%');
+  st.setProperty('--cs',P_.cs/100);st.setProperty('--tz',P_.tz/100);st.setProperty('--az',P_.az/100);
+  if(P_.ft)st.setProperty('--ft',FONTS[P_.ft][1]);else st.removeProperty('--ft');
+  if(P_.fa)st.setProperty('--fa',FONTS[P_.fa][1]);else st.removeProperty('--fa');
   Array.prototype.forEach.call($('shape').children,function(b){b.classList.toggle('on',b.getAttribute('data-s')===P_.shape)});
+  [['fgt','ft'],['fga','fa']].forEach(function(x){Array.prototype.forEach.call($(x[0]).children,function(b,i){b.classList.toggle('on',i===P_[x[1]])})});
 }
 var COLORS=['#ffffff','#bdbdbd','#101010','#e53935','#fb8c00','#fdd835','#43a047','#00acc1','#1e88e5','#5e35b1','#d81b60','#8d6e63'];
 function picker(host,key,fn){
@@ -356,6 +366,37 @@ Array.prototype.forEach.call($('mode').children,function(b){b.onclick=function()
 Array.prototype.forEach.call($('shape').children,function(b){b.onclick=function(){P_.shape=b.getAttribute('data-s');save();applyLook()}});
 picker($('pkTheme'),'acc',applyTheme);
 picker($('pkText'),'txt',applyLook);
+var FONTS=[['Системный','system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'],['Узкий','sans-serif-condensed,Roboto,sans-serif'],['Лёгкий','sans-serif-light,Roboto,sans-serif'],['Жирный','sans-serif-black,Roboto,sans-serif'],['С засечками','serif'],['Моно','monospace'],['Рукописный','cursive,sans-serif'],['Casual','casual,sans-serif']];
+function fontGrid(id,key){
+  FONTS.forEach(function(f,i){
+    var b=document.createElement('button');b.textContent=f[0];b.style.fontFamily=f[1];
+    b.onclick=function(){P_[key]=i;save();applyLook()};$(id).appendChild(b);
+  });
+}
+fontGrid('fgt','ft');fontGrid('fga','fa');
+function slider(id,lid,key,label){
+  var s=$(id),l=$(lid);s.value=P_[key];
+  var u=function(){l.textContent=label+': '+P_[key]+'%'};u();
+  s.oninput=function(){P_[key]=+s.value;u();applyLook()};
+  s.onchange=save;
+}
+slider('scs','lcs','cs','Размер обложки');
+slider('stz','ltz','tz','Размер названия трека');
+slider('saz','laz','az','Размер исполнителя');
+/* one cover for all tracks */
+$('gpick').onclick=function(){$('gimg').click()};
+$('gclr').onclick=function(){try{localStorage.removeItem('gcover')}catch(e){}showCover()};
+$('gimg').onchange=function(e){
+  var f=e.target.files[0];e.target.value='';if(!f)return;
+  var u=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){
+    var m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=640;
+    c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,640,640);URL.revokeObjectURL(u);
+    try{localStorage.setItem('gcover',c.toDataURL('image/jpeg',.82))}catch(x){}
+    showCover();
+  };
+  im.src=u;
+};
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
 applyTheme();applyLook();
 /* custom cover per track */
