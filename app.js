@@ -224,7 +224,7 @@ if('mediaSession' in navigator){
 }
 /* ---------- animated track list (sheet) ---------- */
 var SP=0,anim=0,g=null,justDragged=false;
-function range(){return Math.min(innerWidth*.52,220)+28+76}
+function range(){return $('disc').offsetWidth+20+68}
 function setSP(v){
   SP=v;document.body.style.setProperty('--sp',v);
   document.body.classList.toggle('exp',v>.5);
