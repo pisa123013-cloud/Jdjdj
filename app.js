@@ -27,7 +27,7 @@ function makeNativeAudio(){
 }
 var au=NAT?makeNativeAudio():$('a');
 var tracks=[],idx=-1,shuffle=false,repeat=false,seen={};
-var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:25,snow:true,sn:60};
+var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:25,snow:true,sn:60,side:true};
 try{var sv=JSON.parse(localStorage.getItem('prefs')||'{}');for(var k in sv)P_[k]=sv[k]}catch(e){}
 function save(){try{localStorage.setItem('prefs',JSON.stringify(P_))}catch(e){}}
 var PLAY='M8 5v14l11-7z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
@@ -339,6 +339,7 @@ function row(label,key,host){
 row('Показывать обложки','covers');
 row('Показывать кнопку субтитров (текст песен)','ly',$('tg2'));
 row('Жидкое стекло на кнопках','glass',$('tg3'));
+row('Кнопки перемешивания и повтора','side',$('tg3'));
 row('Падающий снег','snow',$('tg4'));
 if(NAT){row('Искать обложки в сети','web');row('Заменять неподходящие обложки','repl');$('hint').style.display='';$('secMusic').style.display='none'}
 /* theme */
@@ -386,7 +387,8 @@ function applyLook(){
   $('lyBtn').style.display=P_.ly?'':'none';
   if(!P_.ly)lyClose();
   document.body.classList.toggle('glass',!!P_.glass);
-  st.setProperty('--gb',(1+P_.gm*.2)+'px');st.setProperty('--ga',(.015+P_.gm*.0018).toFixed(3));
+  st.setProperty('--gb',(P_.gm*.2)+'px');st.setProperty('--ga',(P_.gm*.0018).toFixed(3));
+  document.body.classList.toggle('noside',!P_.side);
   fxApply();
   Array.prototype.forEach.call($('shape').children,function(b){b.classList.toggle('on',b.getAttribute('data-s')===P_.shape)});
   [['fgt','ft'],['fga','fa']].forEach(function(x){Array.prototype.forEach.call($(x[0]).children,function(b,i){b.classList.toggle('on',i===P_[x[1]])})});

@@ -107,9 +107,11 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 .lyc{display:flex;justify-content:center;align-items:center;gap:28px;padding:10px 0 18px;background:linear-gradient(to top,rgba(0,0,0,.55),transparent)}
 .lyc button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:#fff}
 .lyc button.pl{width:60px;height:60px;background:#fff;color:#000}
-.glass .lybtn,.glass #gear,.glass .ctl button:not(.play){background:radial-gradient(120% 140% at 20% 0%,rgba(255,255,255,calc(var(--ga,.04) + .16)),rgba(255,255,255,var(--ga,.04)) 55%,rgba(255,255,255,calc(var(--ga,.04)*.6)));-webkit-backdrop-filter:blur(var(--gb,3px)) saturate(1.9) brightness(1.1);backdrop-filter:blur(var(--gb,3px)) saturate(1.9) brightness(1.1);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),inset 0 -1px 1px rgba(255,255,255,.18),inset 0 0 14px rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.22)}
-.glass .ctl .play{box-shadow:inset 0 1.5px 1px rgba(255,255,255,.6),0 8px 22px rgba(0,0,0,.28)}
-#fx{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:none}
+.glass .lybtn,.glass #gear,.glass .ctl button:not(.play){background:radial-gradient(120% 140% at 18% 0%,rgba(255,255,255,calc(var(--ga,.03) + .07)),rgba(255,255,255,var(--ga,.03)) 60%,rgba(255,255,255,calc(var(--ga,.03)*.7)));-webkit-backdrop-filter:blur(var(--gb,2px)) saturate(1.3);backdrop-filter:blur(var(--gb,2px)) saturate(1.3);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 2px 3px 7px -3px rgba(255,255,255,.6),inset -2px -3px 7px -4px rgba(255,255,255,.3),0 5px 16px rgba(0,0,0,.14)}
+.glass .ctl .play{box-shadow:inset 2px 3px 7px -3px rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.22)}
+.noside .ctl{justify-content:center;gap:36px}
+.noside #shuf,.noside #rep{display:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none}
 .dwrap,.tcol,header{touch-action:none}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 </style>
@@ -159,7 +161,7 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     </div>
     <div class="sec"><h3>Кнопки</h3><div id="tg3"></div>
       <p class="lb" id="lgm"></p><input type="range" class="big" id="sgm" min="0" max="100">
-      <p class="hint">Жидкое стекло: полупрозрачные матовые кнопки на главном экране. Чем больше матовость, тем сильнее размытие и плотнее стекло.</p>
+      <p class="hint">Жидкое стекло: полупрозрачные матовые кнопки на главном экране. Чем больше матовость, тем сильнее размытие и плотнее стекло. На нуле стекло максимально прозрачное: остаются только блики по краю.</p>
     </div>
     <div class="sec"><h3>Эффекты</h3><div id="tg4"></div>
       <p class="lb" id="lsn"></p><input type="range" class="big" id="ssn" min="20" max="150">
