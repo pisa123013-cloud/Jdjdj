@@ -538,7 +538,7 @@ object NativePlayer {
                 .build()
             focus = req
         }
-        am.requestAudioFocus(req)
+        am.requestAudioFocus(req!!)
     }
 
     private fun startNow() {
