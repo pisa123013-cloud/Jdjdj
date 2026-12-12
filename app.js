@@ -27,7 +27,7 @@ function makeNativeAudio(){
 }
 var au=NAT?makeNativeAudio():$('a');
 var tracks=[],idx=-1,shuffle=false,repeat=false,seen={};
-var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:50};
+var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:25,snow:true,sn:60};
 try{var sv=JSON.parse(localStorage.getItem('prefs')||'{}');for(var k in sv)P_[k]=sv[k]}catch(e){}
 function save(){try{localStorage.setItem('prefs',JSON.stringify(P_))}catch(e){}}
 var PLAY='M8 5v14l11-7z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
@@ -273,16 +273,17 @@ function animTo(t,dur){
   })(t0);
 }
 function gStart(e,fromList){
+  if(e.target.closest&&e.target.closest('input[type=range]')){g=null;return}
   var t=e.touches[0];
   cancelAnimationFrame(anim);justDragged=false;
-  g={y0:t.clientY,p0:SP,ly:t.clientY,lt:e.timeStamp,v:0,fromList:fromList,drag:false,st:ls.scrollTop};
+  g={x0:t.clientX,y0:t.clientY,p0:SP,ly:t.clientY,lt:e.timeStamp,v:0,fromList:fromList,drag:false,st:ls.scrollTop};
 }
 function gMove(e){
   if(!g)return;
   var t=e.touches[0],dy=t.clientY-g.y0;
   if(!g.drag){
     if(Math.abs(dy)<8)return;
-    if(!g.fromList)g.drag=true;
+    if(!g.fromList){if(Math.abs(t.clientX-g.x0)>Math.abs(dy)){g=null;return}g.drag=true}
     else if(dy<0&&SP<.999)g.drag=true;
     else if(dy>0&&SP>.001&&g.st<=0&&ls.scrollTop<=0)g.drag=true;
     else{g=null;return}
@@ -309,6 +310,12 @@ hd.addEventListener('touchmove',gMove,{passive:false});
 hd.addEventListener('touchend',gEnd,{passive:true});
 hd.addEventListener('touchcancel',gEnd,{passive:true});
 hd.addEventListener('click',function(){if(justDragged){justDragged=false;return}animTo(SP>.5?0:1,380)});
+[document.querySelector('.now'),document.querySelector('header')].forEach(function(el){
+  el.addEventListener('touchstart',function(e){gStart(e,false)},{passive:true});
+  el.addEventListener('touchmove',gMove,{passive:false});
+  el.addEventListener('touchend',gEnd,{passive:true});
+  el.addEventListener('touchcancel',gEnd,{passive:true});
+});
 ls.addEventListener('touchstart',function(e){gStart(e,true)},{passive:true});
 ls.addEventListener('touchmove',gMove,{passive:false});
 ls.addEventListener('touchend',gEnd,{passive:true});
@@ -332,6 +339,7 @@ function row(label,key,host){
 row('Показывать обложки','covers');
 row('Показывать кнопку субтитров (текст песен)','ly',$('tg2'));
 row('Жидкое стекло на кнопках','glass',$('tg3'));
+row('Падающий снег','snow',$('tg4'));
 if(NAT){row('Искать обложки в сети','web');row('Заменять неподходящие обложки','repl');$('hint').style.display='';$('secMusic').style.display='none'}
 /* theme */
 function hex2hsl(h){
@@ -378,7 +386,8 @@ function applyLook(){
   $('lyBtn').style.display=P_.ly?'':'none';
   if(!P_.ly)lyClose();
   document.body.classList.toggle('glass',!!P_.glass);
-  st.setProperty('--gb',(4+P_.gm*.24)+'px');st.setProperty('--ga',(.06+P_.gm*.0024).toFixed(3));
+  st.setProperty('--gb',(1+P_.gm*.2)+'px');st.setProperty('--ga',(.015+P_.gm*.0018).toFixed(3));
+  fxApply();
   Array.prototype.forEach.call($('shape').children,function(b){b.classList.toggle('on',b.getAttribute('data-s')===P_.shape)});
   [['fgt','ft'],['fga','fa']].forEach(function(x){Array.prototype.forEach.call($(x[0]).children,function(b,i){b.classList.toggle('on',i===P_[x[1]])})});
 }
@@ -408,9 +417,9 @@ function fontGrid(id,key){
   });
 }
 fontGrid('fgt','ft');fontGrid('fga','fa');
-function slider(id,lid,key,label){
+function slider(id,lid,key,label,unit){
   var s=$(id),l=$(lid);s.value=P_[key];
-  var u=function(){l.textContent=label+': '+P_[key]+'%'};u();
+  var u=function(){l.textContent=label+': '+P_[key]+(unit||'%')};u();
   s.oninput=function(){P_[key]=+s.value;u();applyLook()};
   s.onchange=save;
 }
@@ -418,6 +427,7 @@ slider('scs','lcs','cs','Размер обложки');
 slider('stz','ltz','tz','Размер названия трека');
 slider('saz','laz','az','Размер исполнителя');
 slider('sgm','lgm','gm','Матовость стекла');
+slider('ssn','lsn','sn','Количество снежинок',' шт.');
 /* one cover for all tracks */
 $('gpick').onclick=function(){$('gimg').click()};
 $('gclr').onclick=function(){try{localStorage.removeItem('gcover')}catch(e){}showCover()};
@@ -575,6 +585,39 @@ function lyEnd(){
 }
 lyp.addEventListener('touchend',lyEnd,{passive:true});
 lyp.addEventListener('touchcancel',lyEnd,{passive:true});
+/* ---------- effects: snow ---------- */
+var fx=$('fx'),fc=fx.getContext('2d'),flakes=[],fxRaf=0,fxW=0,fxH=0,fxT=0;
+function fxSize(){
+  var d=Math.min(window.devicePixelRatio||1,2);
+  fxW=window.innerWidth;fxH=window.innerHeight;
+  fx.width=Math.round(fxW*d);fx.height=Math.round(fxH*d);fc.setTransform(d,0,0,d,0,0);
+}
+function flake(init){return{x:Math.random()*fxW,y:init?Math.random()*fxH:-12,r:1+Math.random()*2.6,v:28+Math.random()*48,p:Math.random()*6.28,a:.4+Math.random()*.5,sw:8+Math.random()*22}}
+function fxLoop(t){
+  fxRaf=requestAnimationFrame(fxLoop);
+  var dt=Math.min(.05,(t-fxT)/1000)||.016;fxT=t;
+  fc.clearRect(0,0,fxW,fxH);
+  fc.shadowColor='rgba(110,130,170,.55)';fc.shadowBlur=3;
+  while(flakes.length<P_.sn)flakes.push(flake(true));
+  if(flakes.length>P_.sn)flakes.length=P_.sn;
+  for(var i=0;i<flakes.length;i++){
+    var f=flakes[i];
+    f.y+=f.v*dt*(.5+f.r/4);f.p+=dt*.9;
+    if(f.y>fxH+12){flakes[i]=flake(false);continue}
+    fc.globalAlpha=f.a;fc.beginPath();fc.arc(f.x+Math.sin(f.p)*f.sw,f.y,f.r,0,6.2832);fc.fillStyle='#fff';fc.fill();
+  }
+  fc.globalAlpha=1;
+}
+function fxApply(){
+  if(!fc)return;
+  cancelAnimationFrame(fxRaf);fxRaf=0;
+  fx.style.display=P_.snow?'block':'none';
+  if(P_.snow&&!document.hidden){fxSize();fxT=performance.now();fxRaf=requestAnimationFrame(fxLoop)}
+  else if(fxW)fc.clearRect(0,0,fxW,fxH);
+}
+window.addEventListener('resize',function(){if(P_.snow&&fxRaf)fxSize()});
+document.addEventListener('visibilitychange',fxApply);
+fxApply();
 /* custom cover per track */
 var cvT=null;
 function openCv(t){cvT=t;$('cvt').textContent=t.name;$('cvClr').style.display=cvSet[t.key]?'':'none';$('cvm').classList.add('open')}

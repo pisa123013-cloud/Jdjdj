@@ -107,13 +107,16 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 .lyc{display:flex;justify-content:center;align-items:center;gap:28px;padding:10px 0 18px;background:linear-gradient(to top,rgba(0,0,0,.55),transparent)}
 .lyc button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:#fff}
 .lyc button.pl{width:60px;height:60px;background:#fff;color:#000}
-.glass .lybtn,.glass #gear,.glass .ctl button:not(.play){background:linear-gradient(135deg,rgba(255,255,255,calc(var(--ga,.2) + .1)),rgba(255,255,255,var(--ga,.2)));-webkit-backdrop-filter:blur(var(--gb,14px)) saturate(1.7);backdrop-filter:blur(var(--gb,14px)) saturate(1.7);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.1),0 6px 18px rgba(0,0,0,.2)}
-.glass .ctl .play{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 18px rgba(0,0,0,.25)}
+.glass .lybtn,.glass #gear,.glass .ctl button:not(.play){background:radial-gradient(120% 140% at 20% 0%,rgba(255,255,255,calc(var(--ga,.04) + .16)),rgba(255,255,255,var(--ga,.04)) 55%,rgba(255,255,255,calc(var(--ga,.04)*.6)));-webkit-backdrop-filter:blur(var(--gb,3px)) saturate(1.9) brightness(1.1);backdrop-filter:blur(var(--gb,3px)) saturate(1.9) brightness(1.1);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.65),inset 0 -1px 1px rgba(255,255,255,.18),inset 0 0 14px rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.22)}
+.glass .ctl .play{box-shadow:inset 0 1.5px 1px rgba(255,255,255,.6),0 8px 22px rgba(0,0,0,.28)}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:none}
+.dwrap,.tcol,header{touch-action:none}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 </style>
 </head>
 <body>
 <div id="bgimg"></div><div id="bgdim"></div>
+<canvas id="fx"></canvas>
 <header><span>Плеер</span><button class="ib" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></button></header>
 <section class="now">
   <div class="dwrap"><div class="disc" id="disc"><i></i></div></div>
@@ -157,6 +160,9 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     <div class="sec"><h3>Кнопки</h3><div id="tg3"></div>
       <p class="lb" id="lgm"></p><input type="range" class="big" id="sgm" min="0" max="100">
       <p class="hint">Жидкое стекло: полупрозрачные матовые кнопки на главном экране. Чем больше матовость, тем сильнее размытие и плотнее стекло.</p>
+    </div>
+    <div class="sec"><h3>Эффекты</h3><div id="tg4"></div>
+      <p class="lb" id="lsn"></p><input type="range" class="big" id="ssn" min="20" max="150">
     </div>
     <div class="sec"><h3>Форма обложки</h3>
       <div class="seg" id="shape"><button data-s="circle">Круг</button><button data-s="round">Скруглённый квадрат</button><button data-s="square">Квадрат</button></div>
