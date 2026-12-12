@@ -196,6 +196,9 @@ class MainActivity : Activity() {
         val u = req.url
         if (u.host != "app.local") return null
         val seg = u.pathSegments
+        if (seg.getOrNull(0) == "lyrics") {
+            return try { lyrics(u) } catch (e: Exception) { notFound() }
+        }
         if (seg.getOrNull(0) == "web") {
             return try { webCover(u) } catch (e: Exception) { notFound() }
         }
@@ -305,6 +308,64 @@ class MainActivity : Activity() {
         val bytes = httpBytes(pick.img)
         f.writeBytes(bytes)
         return jpeg(bytes)
+    }
+
+    private fun jsonResp(s: String) = WebResourceResponse(
+        "application/json", "utf-8", 200, "OK",
+        hashMapOf("Access-Control-Allow-Origin" to "*"),
+        ByteArrayInputStream(s.toByteArray(Charsets.UTF_8))
+    )
+
+    private fun str(o: JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k, "")
+
+    // Synced lyrics from LRCLIB (https://lrclib.net), cached on disk.
+    private fun lyrics(u: Uri): WebResourceResponse {
+        val t0 = cleanTitle(u.getQueryParameter("t") ?: "")
+        var artist = cleanTitle(u.getQueryParameter("a") ?: "")
+        var title = t0
+        if (artist.isEmpty() && t0.contains(" - ")) {
+            artist = t0.substringBefore(" - ").trim()
+            title = t0.substringAfter(" - ").trim()
+        }
+        val dur = (u.getQueryParameter("d") ?: "0").toIntOrNull() ?: 0
+        val key = norm(title) + "|" + norm(artist)
+        val f = File(cacheDir, "ly_" + key.hashCode() + ".json")
+        if (f.exists()) return jsonResp(f.readText())
+        val q = URLEncoder.encode((artist + " " + title).trim(), "UTF-8")
+        var found: JSONObject? = null
+        if (artist.isNotEmpty() && dur > 0) {
+            try {
+                val o = JSONObject(
+                    httpGet(
+                        "https://lrclib.net/api/get?artist_name=" + URLEncoder.encode(artist, "UTF-8") +
+                            "&track_name=" + URLEncoder.encode(title, "UTF-8") + "&duration=" + dur
+                    )
+                )
+                if (str(o, "syncedLyrics").isNotEmpty()) found = o
+            } catch (e: Exception) {
+            }
+        }
+        if (found == null) {
+            try {
+                val arr = JSONArray(httpGet("https://lrclib.net/api/search?q=" + q))
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    if (str(o, "syncedLyrics").isEmpty()) continue
+                    val d = o.optDouble("duration", 0.0)
+                    if (dur == 0 || Math.abs(d - dur) <= 6) {
+                        found = o
+                        break
+                    }
+                }
+            } catch (e: Exception) {
+            }
+        }
+        val fo = found
+        val synced = if (fo != null) str(fo, "syncedLyrics") else ""
+        val plain = if (fo != null) str(fo, "plainLyrics") else ""
+        val out = JSONObject().put("synced", synced).put("plain", plain).toString()
+        if (synced.isNotEmpty()) f.writeText(out)
+        return jsonResp(out)
     }
 
     private fun audio(uri: Uri, req: WebResourceRequest): WebResourceResponse {
@@ -526,19 +587,16 @@ object NativePlayer {
         val am = c.getSystemService(AudioManager::class.java)
         // One request object is reused: a new request with a new listener made the
         // old one receive AUDIOFOCUS_LOSS and immediately pause the player again.
-        var req = focus
-        if (req == null) {
-            req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener { ch ->
-                    if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                        pause()
-                    }
+        val req: AudioFocusRequest = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener { ch ->
+                if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    pause()
                 }
-                .build()
-            focus = req
-        }
-        am.requestAudioFocus(req!!)
+            }
+            .build()
+            .also { focus = it }
+        am.requestAudioFocus(req)
     }
 
     private fun startNow() {
