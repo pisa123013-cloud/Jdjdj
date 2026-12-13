@@ -38,7 +38,7 @@ input[type=range].big::-webkit-slider-thumb{width:22px;height:22px;margin-top:-6
 input[type=range].hue::-webkit-slider-runnable-track{background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 .times{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .ctl{display:flex;align-items:center;justify-content:space-between;padding:14px 0 6px}
-.ctl button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:var(--mute)}
+.ctl button{width:48px;height:48px;display:grid;place-items:center;border-radius:var(--br,50%);color:var(--mute)}
 .ctl button.on{color:var(--fg)}
 .ctl .play{width:68px;height:68px;background:var(--acc);color:var(--accfg)}
 svg{width:24px;height:24px;fill:currentColor}
@@ -107,19 +107,28 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
 .lyc{display:flex;justify-content:center;align-items:center;gap:28px;padding:10px 0 18px;background:linear-gradient(to top,rgba(0,0,0,.55),transparent)}
 .lyc button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;color:#fff}
 .lyc button.pl{width:60px;height:60px;background:#fff;color:#000}
-.glass .lybtn,.glass #gear,.glass .ctl button:not(.play){background:radial-gradient(120% 140% at 18% 0%,rgba(255,255,255,calc(var(--ga,.03) + .07)),rgba(255,255,255,var(--ga,.03)) 60%,rgba(255,255,255,calc(var(--ga,.03)*.7)));-webkit-backdrop-filter:blur(var(--gb,2px)) saturate(1.3);backdrop-filter:blur(var(--gb,2px)) saturate(1.3);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 2px 3px 7px -3px rgba(255,255,255,.6),inset -2px -3px 7px -4px rgba(255,255,255,.3),0 5px 16px rgba(0,0,0,.14)}
+.glass .lybtn,.glass #gear,.glass #srBtn,.glass .ctl button:not(.play){background:radial-gradient(120% 140% at 18% 0%,rgba(255,255,255,calc(var(--ga,.03) + .07)),rgba(255,255,255,var(--ga,.03)) 60%,rgba(255,255,255,calc(var(--ga,.03)*.7)));-webkit-backdrop-filter:blur(var(--gb,2px)) saturate(1.3);backdrop-filter:blur(var(--gb,2px)) saturate(1.3);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 2px 3px 7px -3px rgba(255,255,255,.6),inset -2px -3px 7px -4px rgba(255,255,255,.3),0 5px 16px rgba(0,0,0,.14)}
 .glass .ctl .play{box-shadow:inset 2px 3px 7px -3px rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.22)}
 .noside .ctl{justify-content:center;gap:36px}
 .noside #shuf,.noside #rep{display:none}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none}
 .dwrap,.tcol,header{touch-action:none}
+.hr{display:flex;gap:2px;margin-right:-10px}
+.hr .ib{margin:0}
+.srrow{display:flex;gap:8px;margin:4px 0 12px}
+.srin{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:12px 18px;background:transparent;color:var(--fg);font:inherit;font-size:16px;outline:none}
+.sri{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sri .m{flex:1;min-width:0;display:flex;flex-direction:column}
+.sri b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sri span{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.sri .add:disabled{opacity:.55}
 .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 </style>
 </head>
 <body>
 <div id="bgimg"></div><div id="bgdim"></div>
 <canvas id="fx"></canvas>
-<header><span>Плеер</span><button class="ib" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></button></header>
+<header><span>Плеер</span><span class="hr"><button class="ib" id="srBtn" aria-label="Поиск музыки"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button><button class="ib" id="gear" aria-label="Настройки"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg></button></span></header>
 <section class="now">
   <div class="dwrap"><div class="disc" id="disc"><i></i></div></div>
   <div class="trow2">
@@ -161,6 +170,8 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
     </div>
     <div class="sec"><h3>Кнопки</h3><div id="tg3"></div>
       <p class="lb" id="lgm"></p><input type="range" class="big" id="sgm" min="0" max="100">
+      <p class="lb">Форма кнопок управления (пауза, переключение треков)</p>
+      <div class="seg" id="bshape"><button data-s="circle">Круг</button><button data-s="round">Скруглённый квадрат</button><button data-s="square">Квадрат</button></div>
       <p class="hint">Жидкое стекло: полупрозрачные матовые кнопки на главном экране. Чем больше матовость, тем сильнее размытие и плотнее стекло. На нуле стекло максимально прозрачное: остаются только блики по краю.</p>
     </div>
     <div class="sec"><h3>Эффекты</h3><div id="tg4"></div>
@@ -189,6 +200,14 @@ h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;
       <input type="range" class="big" id="dim" min="0" max="90" value="55">
       <input type="file" id="img" accept="image/*" hidden>
     </div>
+  </div>
+</div>
+<div class="settings" id="srp">
+  <div class="sh"><span>Поиск музыки</span><button class="add" id="srClose">Готово</button></div>
+  <div class="sb">
+    <div class="srrow"><input class="srin" id="srq" type="search" placeholder="Название или исполнитель" enterkeyhint="search"><button class="add" id="srGo">Найти</button></div>
+    <p class="hint">Ищем только музыку со свободными лицензиями Creative Commons (каталог Openverse). Скачанные треки сохраняются в папку Music/MinPlayer и появляются в плеере. Популярных коммерческих песен здесь нет.</p>
+    <div id="srl"></div>
   </div>
 </div>
 <div class="lyp" id="lyp">

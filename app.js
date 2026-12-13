@@ -27,7 +27,7 @@ function makeNativeAudio(){
 }
 var au=NAT?makeNativeAudio():$('a');
 var tracks=[],idx=-1,shuffle=false,repeat=false,seen={};
-var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:25,snow:true,sn:60,side:true};
+var P_={covers:true,web:true,repl:true,mode:'auto',acc:null,dim:55,shape:'circle',txt:null,cs:100,tz:100,az:100,ft:0,fa:0,ly:true,glass:true,gm:25,snow:true,sn:60,side:true,bshape:'circle'};
 try{var sv=JSON.parse(localStorage.getItem('prefs')||'{}');for(var k in sv)P_[k]=sv[k]}catch(e){}
 function save(){try{localStorage.setItem('prefs',JSON.stringify(P_))}catch(e){}}
 var PLAY='M8 5v14l11-7z',PAUSE='M6 5h4v14H6zM14 5h4v14h-4z';
@@ -326,6 +326,7 @@ $('gear').onclick=function(){S.classList.add('open')};
 $('sclose').onclick=function(){S.classList.remove('open')};
 window.onBack=function(){
   if(S.classList.contains('open')){S.classList.remove('open');return 1}
+  if($('srp').classList.contains('open')){$('srp').classList.remove('open');return 1}
   if($('lyp').classList.contains('open')){lyClose();return 1}
   if(SP>.5){animTo(0,380);return 1}
   return 0;
@@ -384,6 +385,8 @@ function applyLook(){
   st.setProperty('--cs',P_.cs/100);st.setProperty('--tz',P_.tz/100);st.setProperty('--az',P_.az/100);
   if(P_.ft)st.setProperty('--ft',FONTS[P_.ft][1]);else st.removeProperty('--ft');
   if(P_.fa)st.setProperty('--fa',FONTS[P_.fa][1]);else st.removeProperty('--fa');
+  st.setProperty('--br',{circle:'50%',round:'28%',square:'8px'}[P_.bshape]||'50%');
+  Array.prototype.forEach.call($('bshape').children,function(b){b.classList.toggle('on',b.getAttribute('data-s')===P_.bshape)});
   $('lyBtn').style.display=P_.ly?'':'none';
   if(!P_.ly)lyClose();
   document.body.classList.toggle('glass',!!P_.glass);
@@ -409,6 +412,7 @@ function picker(host,key,fn){
 }
 Array.prototype.forEach.call($('mode').children,function(b){b.onclick=function(){P_.mode=b.getAttribute('data-m');save();applyTheme()}});
 Array.prototype.forEach.call($('shape').children,function(b){b.onclick=function(){P_.shape=b.getAttribute('data-s');save();applyLook()}});
+Array.prototype.forEach.call($('bshape').children,function(b){b.onclick=function(){P_.bshape=b.getAttribute('data-s');save();applyLook()}});
 picker($('pkTheme'),'acc',applyTheme);
 picker($('pkText'),'txt',applyLook);
 var FONTS=[['Системный','system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'],['Узкий','sans-serif-condensed,Roboto,sans-serif'],['Лёгкий','sans-serif-light,Roboto,sans-serif'],['Жирный','sans-serif-black,Roboto,sans-serif'],['С засечками','serif'],['Моно','monospace'],['Рукописный','cursive,sans-serif'],['Casual','casual,sans-serif']];
@@ -620,6 +624,45 @@ function fxApply(){
 window.addEventListener('resize',function(){if(P_.snow&&fxRaf)fxSize()});
 document.addEventListener('visibilitychange',fxApply);
 fxApply();
+/* ---------- free music search (Openverse, Creative Commons) ---------- */
+var srp=$('srp');
+$('srBtn').onclick=function(){srp.classList.add('open');setTimeout(function(){$('srq').focus()},330)};
+$('srClose').onclick=function(){srp.classList.remove('open')};
+function srMsg(t){var l=$('srl');l.innerHTML='';var d=document.createElement('div');d.className='empty';d.textContent=t;l.appendChild(d)}
+function srShow(a){
+  var l=$('srl');l.innerHTML='';
+  if(!a.length)return srMsg('Ничего не найдено. Попробуйте другой запрос.');
+  a.forEach(function(it){
+    var r=document.createElement('div');r.className='sri';
+    var m=document.createElement('div');m.className='m';
+    var b=document.createElement('b');b.textContent=it.title||'Без названия';
+    var s=document.createElement('span');
+    s.textContent=[it.artist,it.dur?fmt(it.dur):'',it.license?'CC '+it.license:''].filter(Boolean).join(' · ');
+    m.appendChild(b);m.appendChild(s);
+    var btn=document.createElement('button');btn.className='add';btn.textContent=NAT?'Скачать':'Открыть';
+    btn.onclick=function(){
+      if(NAT){Android.download(it.url,it.title||'track',it.artist||'',it.type||'');btn.textContent='Скачивается…';btn.disabled=true}
+      else window.open(it.url,'_blank');
+    };
+    r.appendChild(m);r.appendChild(btn);l.appendChild(r);
+  });
+}
+function srSearch(){
+  var q=$('srq').value.trim();if(!q)return;
+  srMsg('Ищу…');
+  var url=NAT?'https://app.local/search?q='+encodeURIComponent(q):'https://api.openverse.org/v1/audio/?page_size=20&q='+encodeURIComponent(q);
+  fetch(url).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var a=NAT?j.items:(j.results||[]).map(function(x){return{title:x.title,artist:x.creator,url:x.url,type:x.filetype,license:((x.license||'')+' '+(x.license_version||'')).trim().toUpperCase(),dur:Math.round((x.duration||0)/1000)}});
+    srShow(a||[]);
+  }).catch(function(){srMsg('Не удалось выполнить поиск. Проверьте интернет и попробуйте позже.')});
+}
+$('srGo').onclick=srSearch;
+$('srq').addEventListener('keydown',function(e){if(e.key==='Enter')srSearch()});
+window.__dl=function(err){
+  if(err){srMsg('Не удалось начать загрузку.');return}
+  Array.prototype.forEach.call(document.querySelectorAll('#srl button[disabled]'),function(b){b.textContent='Сохранено'});
+  setTimeout(function(){if(window.loadNative)window.loadNative()},2500);
+};
 /* custom cover per track */
 var cvT=null;
 function openCv(t){cvT=t;$('cvt').textContent=t.name;$('cvClr').style.display=cvSet[t.key]?'':'none';$('cvm').classList.add('open')}
@@ -677,11 +720,12 @@ if(NAT){
   window.loadNative=function(){
     try{
       if(!Android.hasPermission()){empty('Разрешите доступ к музыке<br>в настройках приложения');return}
-      var list=JSON.parse(Android.getTracks()),wasEmpty=idx<0;
+      var list=JSON.parse(Android.getTracks()),wasEmpty=idx<0,ck=idx>=0&&tracks[idx]?tracks[idx].key:null;
       tracks=[];
       list.forEach(function(t){var q=tidy(t.title||'Без названия',t.artist||'');tracks.push({name:q.name,key:'n'+t.id,artist:q.artist,url:'https://app.local/audio/'+t.id,cover:'https://app.local/art/'+t.id,tagged:true})});
       if(!tracks.length){empty('На устройстве не найдено музыки');return}
-      if(wasEmpty)load(0,false);else render();
+      if(wasEmpty)load(0,false);
+      else{for(var k=0;k<tracks.length;k++)if(tracks[k].key===ck){idx=k;break}render()}
     }catch(e){}
   };
   if(Android.hasPermission())window.loadNative();else Android.requestPermission();
